@@ -1,19 +1,13 @@
 import { http } from "@/lib/http/client";
 import { endpoints } from "@/lib/api/endpoints";
+import type { JoinWaitlistInput, JoinWaitlistResult, WaitlistConfig } from "@/lib/types/waitlist";
 
-export type WaitlistInput = {
-  email: string;
-  /** Optional, so the team knows which city to open next. */
-  city?: string;
-};
+/** The questionnaire the API validates against. Cached by the API for 5 minutes. */
+export function getWaitlistQuestions() {
+  return http.get<WaitlistConfig>(`${endpoints.public.waitlist}/questions`);
+}
 
-export type WaitlistEntry = {
-  email: string;
-  position?: number;
-  alreadyOnList?: boolean;
-};
-
-/** Public waitlist signup. No account, no token. */
-export function joinWaitlist(data: WaitlistInput) {
-  return http.post<WaitlistEntry>(endpoints.public.waitlist, data);
+/** Public waitlist sign-up. No account, no token. */
+export function joinWaitlist(data: JoinWaitlistInput) {
+  return http.post<JoinWaitlistResult>(endpoints.public.waitlist, data);
 }

@@ -6,8 +6,7 @@
  * API answers 404 — so nothing may be invented here.
  *
  * Publishing is its own operation again (`PATCH /events/{id}/publish`), with
- * cancellation next to it (`PATCH /events/{id}/cancel`). The one path this app
- * still calls that the API does not serve is `/public/waitlist`.
+ * cancellation next to it (`PATCH /events/{id}/cancel`).
  */
 export const endpoints = {
   auth: {
@@ -39,10 +38,19 @@ export const endpoints = {
     checkIn: (eventId: string, guestId: string) => `/events/${eventId}/guests/${guestId}/check-in`,
     walkIns: (eventId: string) => `/events/${eventId}/walk-ins`,
     reconfirmation: (eventId: string) => `/events/${eventId}/reconfirmation/start`,
+    /** The per-guest reconfirmation list (confirmed / declined / waiting / notAsked). */
+    reconfirmationRoster: (eventId: string) => `/events/${eventId}/reconfirmation`,
     attendance: (eventId: string) => `/events/${eventId}/attendance`,
     memories: (eventId: string) => `/events/${eventId}/memories`,
     memory: (eventId: string, photoId: string) => `/events/${eventId}/memories/${photoId}`,
     memorySettings: (eventId: string) => `/events/${eventId}/memories/settings`,
+  },
+  /** The organiser's in-app notifications (the bell). */
+  inbox: {
+    list: "/notifications",
+    unreadCount: "/notifications/unread-count",
+    item: (id: string) => `/notifications/${id}`,
+    readAll: "/notifications/read-all",
   },
   /** The door. `POST` opens a session for the event; there is no token header. */
   gate: { session: "/gate/session" },
@@ -59,10 +67,17 @@ export const endpoints = {
     momentImage: "/uploads/moment-image",
   },
   public: {
-    /** Absent from the contract; kept so the call site type-checks while unused. */
+    /** `POST` a waitlist sign-up (backend `src/modules/waitlist`). */
     waitlist: "/public/waitlist",
     events: "/public/events",
+    /** Cities that currently have discoverable events (the Discover filter). */
+    cities: "/public/events/cities",
     event: (slug: string) => `/public/events/${slug}`,
+    /** This browser's saved RSVP for the event; always 200 (`guest: null` when none). */
+    myRsvp: (slug: string) => `/public/events/${slug}/my-rsvp`,
+    /** "Access my guest pass" on a new device: pass reference → email code → session. */
+    passRecoveryRequest: (slug: string) => `/public/events/${slug}/guest-access/pass/request-code`,
+    passRecoveryVerify: (slug: string) => `/public/events/${slug}/guest-access/pass/verify`,
     eventUpdates: (slug: string) => `/public/events/${slug}/updates`,
     memories: (slug: string) => `/public/events/${slug}/memories`,
     rsvp: (slug: string) => `/public/events/${slug}/rsvp`,
@@ -75,6 +90,11 @@ export const endpoints = {
     guest: "/public/guest",
     guestRsvp: "/public/guest/rsvp",
     reconfirm: "/public/guest/reconfirm",
+    /** "I'm on my way" / "I'm running late" (never a check-in). */
+    arrival: "/public/guest/arrival",
+    /** One-click answers from the reconfirmation email (`/reconfirm#token=arc_…`). */
+    reconfirmLinkPreview: "/public/reconfirmation/preview",
+    reconfirmLinkRespond: "/public/reconfirmation/respond",
     guestNotifications: "/public/guest/notifications",
     notificationsUnsubscribe: "/public/notifications/unsubscribe",
     /** A pass link carries `#token=…`; this trades it for a guest session. */

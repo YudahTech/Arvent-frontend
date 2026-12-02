@@ -159,17 +159,29 @@ describe("startReconfirmation", () => {
     request.mockResolvedValue({ status: 200, data: LIVE_START });
   });
 
-  it("POSTs the DTO with the app's own defaults", async () => {
+  it("POSTs the DTO with the app's own defaults, emailing guests", async () => {
     const result = await startReconfirmation("evt_1");
 
+    // `notifyByEmail: false` here was the reconfirmation bug: rounds started,
+    // but no guest was ever emailed.
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: "POST",
         url: "/events/evt_1/reconfirmation/start",
-        data: { includeMaybe: false, notifyByEmail: false },
+        data: { includeMaybe: false, notifyByEmail: true },
       }),
     );
     expect(result).toEqual(LIVE_START);
+  });
+
+  it("keeps the defaults for fields the caller leaves out", async () => {
+    await startReconfirmation("evt_1", { notifyByEmail: false });
+
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { includeMaybe: false, notifyByEmail: false },
+      }),
+    );
   });
 
   it("passes includeMaybe and notifyByEmail through", async () => {

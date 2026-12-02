@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
  * and waitlist pages read from here, so a changed handle is one edit — and never
  * a stale link in one corner of the site.
  */
-export const SUPPORT_EMAIL = "hello@arvent.app";
+export const SUPPORT_EMAIL = "officialarvent@gmail.com";
 
 export type Social = {
   label: string;

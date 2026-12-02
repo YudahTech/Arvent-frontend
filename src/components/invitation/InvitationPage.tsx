@@ -40,6 +40,8 @@ import { RsvpPanel, RsvpMobileBar, RsvpSheet } from "./RsvpPanel";
 import ReminderDialog from "./ReminderDialog";
 import { guestTokenFrom } from "./GuestPass";
 import { GuestPassDialog, type PassFacts } from "./GuestPassDialog";
+import { PassRecoveryDialog } from "./PassRecoveryDialog";
+import { seatsFact } from "./seatsFact";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 
 type Person = { name?: string; firstName?: string; lastName?: string };
@@ -87,6 +89,7 @@ export function InvitationPage() {
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
   const [remindOpen, setRemindOpen] = useState(false);
+  const [recoverOpen, setRecoverOpen] = useState(false);
 
   const photos: MemoryPhoto[] = (memoriesQuery.gallery?.photos ?? []).map(
     (photo) => ({
@@ -101,10 +104,6 @@ export function InvitationPage() {
     memoriesQuery.error instanceof ApiError &&
     memoriesQuery.error.code === "MEMORIES_ACCESS_DENIED";
   const meta = (event ?? null) as PublicMeta;
-
-  // TEMPORARY: open the browser console and look for where the host's name is.
-  // Delete this line once the name shows up.
-  console.log("EVENT FROM API:", event);
 
   const draft = useMemo(
     () =>
@@ -140,7 +139,8 @@ export function InvitationPage() {
   }
 
   const guest = guestQuery.guest;
-  const canJoin = event.rsvpAccess !== "managed" || !!guestToken;
+  const canJoin =
+    event.rsvpAccess !== "managed" || !!guestToken || guestQuery.hasSession;
   const canRsvp = canJoin && (!guestToken || !!guest);
   const chosen = status ?? toRsvpChoice(guest?.rsvpStatus);
 
@@ -181,7 +181,8 @@ export function InvitationPage() {
   );
 
   const facts = [
-    draft.capacity && `${draft.capacity} spots`,
+    // Remaining seats are people (each guest + their plus-ones), counted by the API.
+    seatsFact(event.seats) ?? (draft.capacity && `${draft.capacity} spots`),
     draft.plusOnes > 0 &&
       `Each guest can bring ${draft.plusOnes} ${
         draft.plusOnes === 1 ? "person" : "people"
@@ -202,6 +203,19 @@ export function InvitationPage() {
    */
   const invitationWithToken = (token: string) =>
     `${window.location.origin}/e/${slug}?g=${encodeURIComponent(token)}`;
+
+  /** The pass link for this device's guest cookie, or "" when the read is refused. */
+  const passLink = async () => {
+    try {
+      const passToken = guestTokenFrom((await getGuestPass(slug)).passUrl ?? "");
+
+      return passToken
+        ? `/pass/${encodeURIComponent(passToken)}?e=${encodeURIComponent(slug)}`
+        : "";
+    } catch {
+      return "";
+    }
+  };
 
   const submit = async (data: SubmitRsvpInput) => {
     setSending(true);
@@ -232,7 +246,10 @@ export function InvitationPage() {
       // pass read answers `401 INVALID_TOKEN` while the cookie sits right there.
       rememberGuestSlug(slug);
 
-      if (guestToken) {
+      // A returning guest (personal link, or this device already replied / was
+      // recovered) changes their answer instead of submitting a second RSVP,
+      // which the API would refuse as "already responded".
+      if (guestToken || guestQuery.hasSession) {
         const updated = await guestQuery.updateRsvp({
           name: data.name,
           phone: data.phone,
@@ -240,9 +257,8 @@ export function InvitationPage() {
           additionalGuestCount: data.additionalGuestCount,
         });
 
-        // A returning guest already holds a token; the pass is the receipt for
-        // the change, so it opens for them too.
-        setNewPass(invitationWithToken(guestToken));
+        // The pass is the receipt for the change, so it opens for them too.
+        setNewPass(guestToken ? invitationWithToken(guestToken) : await passLink());
         setPassFacts(
           facts(
             updated.id,
@@ -268,21 +284,7 @@ export function InvitationPage() {
         const token =
           guestTokenFrom(response.manageUrl ?? "") || response.guestToken || "";
 
-        if (token) {
-          link = invitationWithToken(token);
-        } else {
-          try {
-            const passToken = guestTokenFrom(
-              (await getGuestPass(slug)).passUrl ?? "",
-            );
-
-            link = passToken
-              ? `/pass/${encodeURIComponent(passToken)}?e=${encodeURIComponent(slug)}`
-              : "";
-          } catch {
-            link = "";
-          }
-        }
+        link = token ? invitationWithToken(token) : await passLink();
 
         setNewPass(link);
         setPassFacts(
@@ -351,6 +353,7 @@ export function InvitationPage() {
       setStatus(value);
       setSheetOpen(true);
     },
+    onRecover: () => setRecoverOpen(true),
   };
 
   return (
@@ -438,6 +441,13 @@ export function InvitationPage() {
           dialog shut, so a guest who had just RSVPed saw nothing at all. The
           card still prints the confirmation and the reference; only the "open
           full pass" button needs the link. */}
+      <PassRecoveryDialog
+        slug={slug}
+        open={recoverOpen}
+        onClose={() => setRecoverOpen(false)}
+        onRecovered={guestQuery.onRecovered}
+      />
+
       <GuestPassDialog
         open={passOpen}
         link={newPass}

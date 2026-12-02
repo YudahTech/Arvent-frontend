@@ -1,8 +1,9 @@
 import { http } from "@/lib/http/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { API_SAME_ORIGIN } from "@/lib/config/api";
-import type { Event } from "@/lib/types/event";
+import type { Event, PublicSeats } from "@/lib/types/event";
 import type {
+  ArrivalStatus,
   Guest,
   GuestRsvpStatus,
   RsvpResponse,
@@ -16,6 +17,21 @@ export type PublicEvent = Event & {
   updates?: EventUpdate[];
   memoriesEnabled?: boolean;
   memoriesAccess?: "invitees" | "public";
+  /** Seats are people (guest + their additional guests). Present when capped. */
+  seats?: PublicSeats;
+  rsvp?: {
+    isOpen?: boolean;
+    isFull?: boolean;
+    waitlistAvailable?: boolean;
+    spotsLeft?: number | null;
+  };
+};
+
+/** Light or dark for the guest pass, derived by the API from the event's design. */
+export type PassTheme = {
+  mode: "light" | "dark";
+  source: "explicit" | "background" | "default";
+  themeId: string | null;
 };
 
 /**
@@ -53,6 +69,8 @@ export type GuestPassRecord = {
     checkedInAt: string | null;
   };
   event: PublicEvent;
+  /** The event's theme for the pass; the full design is `event.eventColors`. */
+  theme?: PassTheme;
 };
 
 export type GuestPassAnswer = {
@@ -103,8 +121,8 @@ export function passSession(answer: GuestPassAnswer): GuestSession {
 
   return {
     guest,
-    // `eventToDraft` defaults everything the pass does not carry (no colours, no
-    // capacity): the pass needs the invitation's facts, not its settings.
+    // The pass carries the event's design (`eventColors`), so `eventToDraft` draws
+    // the pass in the invitation's own theme; settings it lacks are defaulted.
     event: pass.event,
     reference: pass.reference,
   };
@@ -126,12 +144,41 @@ function guestOf(answer: Guest | { guest?: Guest }): Guest {
  * Nothing in this file ever stores or replays a raw token.
  */
 
-/** `{ items, nextCursor }` — the same envelope as every other list. */
-export async function getPublicEvents() {
-  return asPage<PublicEvent>(
-    await http.get<unknown>(endpoints.public.events),
-    `GET ${endpoints.public.events}`,
-  );
+export type DiscoverParams = {
+  /** Any spelling or case: the API normalises it ("lagos", "Lekki" → Lagos). */
+  city?: string;
+  type?: string;
+  q?: string;
+  cursor?: string;
+  limit?: number;
+};
+
+/** `{ items, nextCursor }` — the same envelope as every other list. Filters run on the API. */
+export async function getPublicEvents(params: DiscoverParams = {}) {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+
+  const path = `${endpoints.public.events}${query.size ? `?${query}` : ""}`;
+
+  return asPage<PublicEvent>(await http.get<unknown>(path), `GET ${path}`);
+}
+
+export type DiscoverCity = {
+  key: string;
+  city: string;
+  state: string | null;
+  country: string | null;
+  eventCount: number;
+};
+
+/** The cities that currently have discoverable events, most events first. */
+export async function getPublicCities() {
+  const answer = await http.get<{ items?: DiscoverCity[] }>(endpoints.public.cities);
+
+  return Array.isArray(answer?.items) ? answer.items : [];
 }
 
 export function getPublicEvent(slug: string) {
@@ -213,16 +260,73 @@ export function updateGuestRsvp(data: UpdateRsvpInput, slug?: string) {
 }
 
 /**
- * `POST /public/guest/reconfirm { attending }`.
- *
- * Both answers this app offers — "still coming" and "still coming, details
- * changed" — are `attending: true`; declining is an RSVP change, not a
- * reconfirmation.
+ * `POST /public/guest/reconfirm { attending }`: `true` = "Yes, I'll be there",
+ * `false` = "I can no longer attend" (the API marks the RSVP not going).
  */
 export function reconfirmGuest(attending: boolean, slug?: string) {
-  return http.post<Guest>(
-    endpoints.public.reconfirm,
-    { attending },
-    slug ? { headers: { "X-Event-Slug": slug } } : undefined,
-  );
+  return http
+    .post<Guest | { guest: Guest }>(
+      endpoints.public.reconfirm,
+      { attending },
+      slug ? { headers: { "X-Event-Slug": slug } } : undefined,
+    )
+    .then(guestOf);
+}
+
+export type MyRsvp = { signedIn: boolean; guest: Guest | null };
+
+/**
+ * `GET /public/events/{slug}/my-rsvp` — the saved answer for this browser's guest
+ * cookie, read on every load so a reload shows "You're going" instead of a blank
+ * form. Always 200: `guest` is `null` when this device has no session.
+ */
+export function getMyRsvp(slug: string) {
+  return http.get<MyRsvp>(endpoints.public.myRsvp(slug));
+}
+
+/** Step 1 of "Access my guest pass": email a code to the address on the guest record. */
+export function requestPassRecoveryCode(slug: string, passReference: string) {
+  return http.post<{ message: string }>(endpoints.public.passRecoveryRequest(slug), {
+    passReference,
+  });
+}
+
+/** Step 2: the emailed code → a guest session cookie for this device. */
+export function verifyPassRecoveryCode(slug: string, passReference: string, code: string) {
+  return http
+    .post<{ guest: Guest }>(endpoints.public.passRecoveryVerify(slug), { passReference, code })
+    .then(guestOf);
+}
+
+/** `PUT /public/guest/arrival` — `null` clears it. */
+export function setArrival(status: ArrivalStatus | null, slug: string) {
+  return http
+    .put<{ guest: Guest }>(endpoints.public.arrival, { status }, { headers: { "X-Event-Slug": slug } })
+    .then(guestOf);
+}
+
+export type ReconfirmLinkPreview = {
+  guest: { firstName: string; additionalGuestCount: number };
+  event: { name: string; slug: string; when: string | null; location: string | null; address: string | null };
+  reconfirmationStatus: string;
+  answered: boolean;
+  attending: boolean | null;
+};
+
+export type ReconfirmLinkAnswer = {
+  attending: boolean;
+  alreadyAnswered: boolean;
+  rsvpStatus: GuestRsvpStatus | null;
+  reconfirmationStatus: string;
+  event: { name: string; slug: string };
+};
+
+/** What a reconfirmation email link is about, before the guest confirms. No login. */
+export function previewReconfirmLink(token: string) {
+  return http.post<ReconfirmLinkPreview>(endpoints.public.reconfirmLinkPreview, { token });
+}
+
+/** Answer from the email link. Same answer twice is a no-op. */
+export function respondReconfirmLink(token: string, attending: boolean) {
+  return http.post<ReconfirmLinkAnswer>(endpoints.public.reconfirmLinkRespond, { token, attending });
 }

@@ -169,6 +169,18 @@ export const http = {
     });
   },
 
+  put<T>(
+    endpoint: string,
+    body?: unknown,
+    options?: RequestOptions,
+  ) {
+    return request<T>(endpoint, {
+      ...options,
+      method: "PUT",
+      data: body,
+    });
+  },
+
   delete<T>(endpoint: string, options?: RequestOptions) {
     return request<T>(endpoint, {
       ...options,

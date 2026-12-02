@@ -13,11 +13,14 @@ import { asPage } from "@/lib/utils/list";
  * array. Reading the envelope here means every caller gets a `Page<Event>` and
  * cannot mistake an unwrapped envelope for "you have no events".
  */
-export async function getEvents() {
-  return asPage<Event>(
-    await http.get<unknown>(endpoints.events.list),
-    `GET ${endpoints.events.list}`,
-  );
+export async function getEvents(params: { archived?: "true" | "false" | "all" } = {}) {
+  // The API answers the Hosting tab by default (not archived); `archived=true`
+  // is the Archived tab.
+  const path = params.archived
+    ? `${endpoints.events.list}?archived=${params.archived}`
+    : endpoints.events.list;
+
+  return asPage<Event>(await http.get<unknown>(path), `GET ${path}`);
 }
 
 

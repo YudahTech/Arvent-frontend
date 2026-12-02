@@ -17,6 +17,7 @@ export const eventKeys = {
   detail: (id: string) => ["event", id] as const,
   // Starts with "events", so invalidating `all` also refreshes discover
   discover: ["events", "discover"] as const,
+  archived: ["events", "archived"] as const,
 };
 
 /**
@@ -105,7 +106,7 @@ export function useDeleteEvent() {
 export function useEvents() {
   const eventsQuery = useQuery({
     queryKey: eventKeys.all,
-    queryFn: getEvents,
+    queryFn: () => getEvents(),
   });
 
   const { createEvent, isCreating } = useCreateEvent();
@@ -131,4 +132,16 @@ export function useEvents() {
     isPublishing,
     isDuplicating,
   };
+}
+/**
+ * The Archived tab: events archived 24h after their date ended. Read-only; they
+ * still count towards the free plan's event limit until deleted.
+ */
+export function useArchivedEvents() {
+  const query = useQuery({
+    queryKey: eventKeys.archived,
+    queryFn: () => getEvents({ archived: "true" }),
+  });
+
+  return { events: query.data?.items ?? [], isLoading: query.isLoading, error: query.error };
 }

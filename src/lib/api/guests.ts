@@ -4,12 +4,28 @@ import type { Guest, GuestRsvpStatus } from "@/lib/types/guest";
 import { asPage } from "@/lib/utils/list";
 
 
+/** `ListGuestsQueryDto` — the API rejects any other query key. */
 export type GetGuestsParams = {
-  rsvpStatus?: string;
-  reconfirmationStatus?: string;
-  search?: string;
-  page?: number;
+  /** An RSVP status, or `no_response` / `checked_in` / `walk_in`. */
+  status?: string;
+  reconfirmation?: "not_asked" | "asked" | "confirmed" | "changed";
+  arrival?: "on_the_way" | "running_late" | "none";
+  /** Name, email, phone or pass reference. */
+  q?: string;
+  cursor?: string;
+  /** 1–100 (API default 50). */
   limit?: number;
+};
+
+/** Event-wide totals the list endpoint sends beside each page. */
+export type GuestListSummary = {
+  guestRecords: number;
+  /** Guests who answered (any status). */
+  rsvpSubmissions: number;
+  going: number;
+  /** People expected: going guests plus everyone they bring. */
+  expectedAttendees: number;
+  additionalGuests: number;
 };
 
 /**
@@ -40,40 +56,48 @@ export type UpdateOrganizerGuestInput = Partial<AddGuestInput>;
 
 export async function getGuests(
   eventId: string,
-  params?: GetGuestsParams,
+  params: GetGuestsParams = {},
 ) {
   const searchParams = new URLSearchParams();
 
-  if (params?.rsvpStatus) {
-    searchParams.set("rsvpStatus", params.rsvpStatus);
-  }
-
-  if (params?.reconfirmationStatus) {
-    searchParams.set(
-      "reconfirmationStatus",
-      params.reconfirmationStatus,
-    );
-  }
-
-  if (params?.search) {
-    searchParams.set("search", params.search);
-  }
-
-  if (params?.page) {
-    searchParams.set("page", String(params.page));
-  }
-
-  if (params?.limit) {
-    searchParams.set("limit", String(params.limit));
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") searchParams.set(key, String(value));
   }
 
   const query = searchParams.toString();
-
   const path = `${endpoints.events.guests(eventId)}${query ? `?${query}` : ""}`;
+  const body = await http.get<unknown>(path);
 
-  // Cursor-paginated: `{ items, nextCursor }`. An empty guest list and an
+  // Cursor-paginated: `{ items, nextCursor, summary }`. An empty guest list and an
   // unread envelope must not look the same to the organiser.
-  return asPage<Guest>(await http.get<unknown>(path), `GET ${path}`);
+  return {
+    ...asPage<Guest>(body, `GET ${path}`),
+    summary: (body as { summary?: GuestListSummary } | null)?.summary,
+  };
+}
+
+/** Safety stop for runaway pagination (100 × 100 = 10,000 guests). */
+const MAX_PAGES = 100;
+
+/**
+ * Every guest of an event, following `nextCursor`. The API returns at most 100
+ * per page, so the dashboard's counts used to stop at the first page (50).
+ */
+export async function getAllGuests(eventId: string, params: Omit<GetGuestsParams, "cursor" | "limit"> = {}) {
+  const items: Guest[] = [];
+  let cursor: string | undefined;
+  let summary: GuestListSummary | undefined;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await getGuests(eventId, { ...params, limit: 100, cursor });
+
+    items.push(...result.items);
+    summary ??= result.summary;
+    if (!result.nextCursor) break;
+    cursor = result.nextCursor;
+  }
+
+  return { items, summary };
 }
 
 export function addGuest(

@@ -7,11 +7,10 @@ import Link from "next/link";
 import PageLayout from "@/components/ui/PageLayout";
 import Button from "@/components/ui/Button";
 import { HERO_TITLE } from "@/components/landing/type";
-import { CARD_TITLE, SECTION_TITLE } from "@/components/ui/type";
+import { CARD_TITLE } from "@/components/ui/type";
 
 import { kinds, type MomentKind } from "./data";
 import { MiniMoment } from "./MomentArt";
-import MomentsWall from "./MomentsWall";
 
 
 const order: MomentKind[] = ["save-the-date", "announcement", "milestone", "thank-you"];

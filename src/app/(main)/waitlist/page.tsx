@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const steps = [
   {
     title: "Leave your email",
-    body: "One field, no account. Add your city so we know where to open next.",
+    body: "A few quick questions about your events. No account needed.",
   },
   {
     title: "We open a batch",

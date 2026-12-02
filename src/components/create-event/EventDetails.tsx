@@ -201,6 +201,18 @@ export default function EventDetails({
           />
         </FieldRow>
 
+        <FieldRow icon="pin">
+          <Input
+            variant="bare"
+            aria-label="City"
+            value={draft.city}
+            maxLength={120}
+            autoComplete="address-level2"
+            onChange={(e) => update("city", e.target.value)}
+            placeholder="City, e.g. Lagos (helps people find it in Discover)"
+          />
+        </FieldRow>
+
         <FieldRow icon="people" error={errors.capacity}>
           <Input
             variant="bare"

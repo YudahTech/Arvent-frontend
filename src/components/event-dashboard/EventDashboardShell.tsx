@@ -148,6 +148,16 @@ export default function EventDashboardShell({ children }: { children: ReactNode 
             {/* Guests and the door list load next to the event. When one of
                 them fails the event still opens, so the failure is reported
                 here instead of replacing the whole dashboard. */}
+            {/* Archived 24h after the date ended: everything is kept, nothing can
+                be changed (the API refuses edits with EVENT_ARCHIVED). */}
+            {event.archivedAt && (
+              <div className={`${WRAP} mb-6`}>
+                <p role="status" className="rounded-panel border border-border bg-surface/80 px-4 py-3 text-sm text-muted-foreground">
+                  This event has ended and is archived. Its guests, RSVPs and Memories are kept, but it can no
+                  longer be edited. Duplicate it to host it again.
+                </p>
+              </div>
+            )}
             {notes.length > 0 && (
               <div className={`${WRAP} mb-6`}>
                 <div className="flex flex-wrap items-center gap-3 rounded-panel border border-border bg-surface/80 px-4 py-3 text-sm">

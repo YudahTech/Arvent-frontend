@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
-import { useDiscoverEvents } from "@/hooks/useDiscoverEvents";
+import { ALL_CITIES, useDiscoverCities, useDiscoverEvents } from "@/hooks/useDiscoverEvents";
 import { useInView } from "@/hooks/useInView";
 import Button from "@/components/ui/Button";
 import PageLayout from "@/components/ui/PageLayout";
@@ -17,31 +18,18 @@ import { fmtDate, fmtTime } from "@/components/create-event/format";
 type PublicEvent = Parameters<typeof eventToDraft>[0] & {
   id: string;
   slug: string;
+  city?: string | null;
 };
 
 
-/**
- * The city chips the landing's "Browse events" section draws, ported here so a
- * reader who taps "Browse all events in Lagos" finds the same control on the
- * page it lands on. `All cities` is only here — the landing already knows which
- * city you picked, this page does not, so it needs a way back out of a filter.
- */
-const CITIES = ["All cities", "Lagos", "Abuja", "Port Harcourt", "Ibadan"] as const;
+/** Shown until the API's city list arrives (or when it has none). */
+const FALLBACK_CITIES = ["Lagos", "Abuja", "Port Harcourt", "Ibadan"];
 
-const ALL_CITIES = CITIES[0];
+/** `?city=port-harcourt` (the landing's link) → "Port Harcourt". The API normalises it anyway. */
+function cityFromParam(value: string | null) {
+  if (!value) return ALL_CITIES;
 
-/**
- * The API has no `city` column (PRD v2.2: `venueName` plus a free-text
- * `location`), so a chip matches on the address the host typed. A host who
- * writes "12 Admiralty Way, Lekki, Lagos" is found by the Lagos chip; one who
- * writes only "Lekki" is only under `All cities`, which is honest.
- */
-function inCity(event: PublicEvent, city: string) {
-  if (city === ALL_CITIES) return true;
-
-  const place = `${event.venueName ?? ""} ${event.location ?? ""}`.toLowerCase();
-
-  return place.includes(city.toLowerCase());
+  return value.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /**
@@ -195,9 +183,9 @@ function EventCard({
             </Link>
           </h3>
 
-          {draft.venue && (
+          {(draft.venue || event.city) && (
             <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-              {draft.venue}
+              {[draft.venue, event.city].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>
@@ -227,13 +215,25 @@ function EventCard({
 }
 
 export default function DiscoverPage() {
-  const query = useDiscoverEvents();
-  const [city, setCity] = useState<string>(ALL_CITIES);
+  const params = useSearchParams();
+  const [city, setCity] = useState<string>(() => cityFromParam(params.get("city")));
+  // Filtered on the API: published, public, not archived, in this city.
+  const query = useDiscoverEvents({ city });
+  const cities = useDiscoverCities();
 
-  const shown = useMemo(
-    () => (query.data ?? []).filter((event) => inCity(event, city)),
-    [query.data, city],
-  );
+  const cityChips = useMemo(() => {
+    const fromApi = (cities.data ?? []).map((c) => c.city);
+    const list = fromApi.length ? fromApi : FALLBACK_CITIES;
+    // Keep a city chosen from a link visible even if the API lists it differently.
+    const withChosen =
+      city !== ALL_CITIES && !list.some((c) => c.toLowerCase() === city.toLowerCase())
+        ? [...list, city]
+        : list;
+
+    return [ALL_CITIES, ...withChosen];
+  }, [cities.data, city]);
+
+  const shown = useMemo(() => query.data ?? [], [query.data]);
 
   const feedRows = useMemo(() => pairs(shown), [shown]);
 
@@ -270,8 +270,8 @@ export default function DiscoverPage() {
             aria-label="Choose a city"
             className="mt-5 flex flex-wrap gap-2"
           >
-            {CITIES.map((c) => {
-              const active = c === city;
+            {cityChips.map((c) => {
+              const active = c.toLowerCase() === city.toLowerCase();
 
               return (
                 <button

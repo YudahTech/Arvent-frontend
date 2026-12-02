@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addGuest,
   deleteGuest,
-  getGuests,
+  getAllGuests,
   regenerateGuestToken,
   updateGuest,
 } from "@/lib/api/guests";
@@ -13,13 +13,13 @@ import { describeError } from "@/lib/http/errorMessage";
 
 export function useGuests(
   eventId: string,
-  params?: GetGuestsParams,
+  params?: Omit<GetGuestsParams, "cursor" | "limit">,
 ) {
   const queryClient = useQueryClient();
 
   const guestsQuery = useQuery({
     queryKey: ["guests", eventId, params],
-    queryFn: () => getGuests(eventId, params),
+    queryFn: () => getAllGuests(eventId, params),
     enabled: !!eventId,
   });
 
@@ -76,6 +76,8 @@ export function useGuests(
 
   return {
     guests: guestsQuery.data?.items ?? [],
+    /** Event-wide totals from the API (RSVP submissions vs people attending). */
+    summary: guestsQuery.data?.summary,
     isLoading: guestsQuery.isLoading,
     error: guestsQuery.error,
     /** Ready-to-show sentence for the guest tables. */

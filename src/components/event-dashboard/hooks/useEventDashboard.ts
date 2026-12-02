@@ -7,8 +7,8 @@ import { useGateList } from "@/hooks/useGateList";
 import { useGuests } from "@/hooks/useGuests";
 import { defaultDraft, type EventDraft } from "@/components/create-event/draft";
 import { eventToDraft } from "@/components/create-event/eventToDraft";
-import type { Event } from "@/lib/types/event";
-import type { Guest as ApiGuest } from "@/lib/types/guest";
+import type { Event, EventStats } from "@/lib/types/event";
+import type { ArrivalStatus, Guest as ApiGuest } from "@/lib/types/guest";
 import { describeError } from "@/lib/http/errorMessage";
 
 /**
@@ -34,6 +34,8 @@ export type DashboardGuest = {
   checkedInAt?: string;
   reconfirm: DashboardReconfirm;
   respondedAt?: string;
+  /** "On my way" / "Running late" from the guest. Never a check-in. */
+  arrival: ArrivalStatus | null;
 };
 
 export type DashboardEvent = {
@@ -43,6 +45,12 @@ export type DashboardEvent = {
   draft: EventDraft;
   guests: DashboardGuest[];
   memoryContributionsEnabled?: boolean;
+  /** The API's own counts (people vs RSVPs), when it sent them. */
+  stats?: EventStats;
+  /** Archived 24h after the event's date: read-only. */
+  archivedAt: string | null;
+  /** Latest reconfirmation round; `0` = guests were never asked. */
+  reconfirmRound: number;
 };
 
 function toRsvp(status: ApiGuest["rsvpStatus"]): DashboardRsvp {
@@ -79,6 +87,7 @@ function toDashboardGuest(guest: ApiGuest): DashboardGuest {
     checkedInAt: guest.checkedInAt ?? undefined,
     reconfirm: toReconfirm(guest.reconfirmationStatus),
     respondedAt: guest.updatedAt,
+    arrival: guest.arrival?.status ?? null,
   };
 }
 
@@ -106,6 +115,9 @@ function toDashboardEvent(
     draft,
     guests: guests.map(toDashboardGuest),
     memoryContributionsEnabled: event.memoriesEnabled ?? true,
+    stats: event.stats,
+    archivedAt: event.archivedAt ?? null,
+    reconfirmRound: event.reconfirmation?.round ?? 0,
   };
 }
 

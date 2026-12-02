@@ -7,14 +7,17 @@ import {
   claimGuestPass,
   getGuest,
   getGuestPass,
+  getMyRsvp,
   getPublicEvent,
   passSession,
   reconfirmGuest,
+  setArrival,
   submitRsvp,
   updateGuestRsvp,
 } from "@/lib/api/public";
 import type { GuestPassAnswer, GuestSession } from "@/lib/api/public";
 import type {
+  ArrivalStatus,
   Guest,
   RsvpResponse,
   SubmitRsvpInput,
@@ -148,6 +151,28 @@ export function useGuest(
     enabled: !!guestToken && claim.isSuccess,
   });
 
+  /**
+   * The guest cookie on its own: a guest who replied from the shared link has no
+   * `?g=` token, so this is the only read that knows their answer. It runs on
+   * every load, which is what makes "You're going" (and the party size) survive a
+   * reload or a new tab. Always 200: `guest` is null on a device with no session.
+   */
+  const myRsvpKey = ["my-rsvp", slug ?? ""] as const;
+  const myRsvpQuery = useQuery({
+    queryKey: myRsvpKey,
+    queryFn: () => getMyRsvp(slug!),
+    enabled: !guestToken && !!slug && !options.pass,
+  });
+
+  /** A session changed (reply, edit, recovery): read both sources again. */
+  const refresh = (guest?: Guest) => {
+    if (guest && slug) queryClient.setQueryData(myRsvpKey, { signedIn: true, guest });
+    void queryClient.invalidateQueries({ queryKey: myRsvpKey });
+    void queryClient.invalidateQueries({ queryKey });
+    // The remaining-seats count on the invitation changes with every reply.
+    if (slug) void queryClient.invalidateQueries({ queryKey: ["public-event", slug] });
+  };
+
   const rsvpMutation = useMutation({
     mutationFn: ({
       slug: rsvpSlug,
@@ -163,55 +188,55 @@ export function useGuest(
 
         return { ...(current as object), guest: response.guest };
       });
+      refresh(response.guest);
     },
   });
 
+  // Rides the guest cookie (with the event named), whether it came from a `?g=`
+  // claim, a first RSVP on this device, or a recovered session.
   const updateRsvpMutation = useMutation({
-    mutationFn: (data: UpdateRsvpInput) => {
-      if (!guestToken) {
-        throw new Error("Guest token is required");
-      }
-
-      return updateGuestRsvp(data, eventSlug);
-    },
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
-    },
+    mutationFn: (data: UpdateRsvpInput) => updateGuestRsvp(data, eventSlug),
+    onSuccess: (guest) => refresh(guest),
   });
 
+  /** `true` = "Yes, I'll be there"; `false` = "I can no longer attend". */
   const reconfirmMutation = useMutation({
-    /**
-     * Both answers the product offers — "still coming" and "still coming, with
-     * a change" — are `attending: true` on the wire; declining is an RSVP
-     * change, not a reconfirmation.
-     */
-    mutationFn: (response: "confirmed" | "changed") =>
-      reconfirmGuest(
-        response === "confirmed" || response === "changed",
-        eventSlug,
-      ),
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
-    },
+    mutationFn: (attending: boolean) => reconfirmGuest(attending, eventSlug),
+    onSuccess: (guest) => refresh(guest),
   });
+
+  const arrivalMutation = useMutation({
+    mutationFn: (status: ArrivalStatus | null) => {
+      if (!eventSlug) throw new Error("The event is unknown");
+
+      return setArrival(status, eventSlug);
+    },
+    onSuccess: (guest) => refresh(guest),
+  });
+
+  const guest = guestQuery.data?.guest ?? myRsvpQuery.data?.guest ?? undefined;
 
   return {
-    guest: guestQuery.data?.guest,
+    guest,
+    /** True when this device holds a guest session for the event (cookie or `?g=`). */
+    hasSession: !!guest,
     event: guestQuery.data?.event,
     /** The code the pass prints (`MHAM-NX81`), when the API sent one. */
     reference: guestQuery.data?.reference,
 
-    isLoading: claim.isPending || guestQuery.isLoading,
+    isLoading: claim.isPending || guestQuery.isLoading || myRsvpQuery.isLoading,
     error: claim.error ?? guestQuery.error,
 
     submitRsvp: rsvpMutation.mutateAsync,
     updateRsvp: updateRsvpMutation.mutateAsync,
     reconfirm: reconfirmMutation.mutateAsync,
+    setArrival: arrivalMutation.mutateAsync,
+    /** After "Access my guest pass" verified this device: show the restored guest. */
+    onRecovered: (recovered: Guest) => refresh(recovered),
 
     isSubmittingRsvp: rsvpMutation.isPending,
     isUpdatingRsvp: updateRsvpMutation.isPending,
     isReconfirming: reconfirmMutation.isPending,
+    isSettingArrival: arrivalMutation.isPending,
   };
 }

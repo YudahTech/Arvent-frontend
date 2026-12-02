@@ -16,6 +16,7 @@ import { timeAgo, useDashboard } from "./ui";
 import { useActions } from "./EventActions";
 import { Glyph } from "./DashboardKit";
 import { useEventMemories } from "@/hooks/useMemories";
+import { ReconfirmationList } from "@/components/reconfirmation/ReconfirmationList";
 
 function MemoriesCard() {
   const { event } = useDashboard();
@@ -144,11 +145,16 @@ export default function EventDashboard() {
     [event.guests],
   );
 
+  // People, not RSVPs: Ada + 2 is three people coming. The API's count covers the
+  // whole guest list; the local sum is the fallback for an older API.
+  const people = event.stats?.expectedAttendees ?? stats.headcount;
+  const goingRsvps = event.stats?.going ?? stats.going;
+
   const statusItems = [
     {
-      label: "Going",
+      label: people === 1 ? "Person going" : "People going",
       glyph: values.rsvpGoing,
-      value: stats.going,
+      value: people,
       color: "var(--status-going)",
     },
     {
@@ -204,7 +210,7 @@ export default function EventDashboard() {
           <section>
             <SectionHeader
               title="Guest list"
-              description={`${stats.going} going`}
+              description={`${goingRsvps} ${goingRsvps === 1 ? "RSVP" : "RSVPs"} · ${people} ${people === 1 ? "person" : "people"} expected`}
               actions={
                 <Button
                   variant="outline"
@@ -239,6 +245,25 @@ export default function EventDashboard() {
               )}
             </div>
           </section>
+
+          {/* Stays on the page after the reconfirm modal closes: who confirmed,
+              who dropped out, who hasn't answered, guest by guest. */}
+          {event.reconfirmRound > 0 && (
+            <section>
+              <SectionHeader
+                title="Reconfirmation"
+                description="Guests’ answers to “are you still coming?”"
+                actions={
+                  <Button variant="outline" size="sm" className="!text-[color:var(--ink)]" href={`/events/${event.id}/reconfirm`}>
+                    Ask again
+                  </Button>
+                }
+              />
+              <div className="mt-4">
+                <ReconfirmationList eventId={event.id} />
+              </div>
+            </section>
+          )}
 
           <EventActivity />
         </div>

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useReconfirmation } from "@/hooks/useReconfirmation";
 import { ReconfirmationHeader } from "./ReconfirmationHeader";
 import { ReconfirmationStats } from "./ReconfirmationStats";
+import { ReconfirmationList } from "./ReconfirmationList";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { describeError } from "@/lib/http/errorMessage";
 
@@ -40,10 +41,16 @@ export function ReconfirmationPage({
     try {
       const result = await startReconfirmation();
       const asked = `${result.askedCount} guest${result.askedCount === 1 ? "" : "s"}`;
+      // Queued is not delivered: the list below shows each guest's email status.
+      const skipped =
+        (result.emailsSkipped?.noEmail ?? 0) + (result.emailsSkipped?.unsubscribed ?? 0);
       const emails =
-        result.emailsQueued > 0
-          ? ` ${result.emailsQueued} email${result.emailsQueued === 1 ? "" : "s"} queued.`
-          : "";
+        (result.emailsQueued > 0
+          ? ` Emailing ${result.emailsQueued} guest${result.emailsQueued === 1 ? "" : "s"}.`
+          : "") +
+        (skipped > 0
+          ? ` ${skipped} can’t be emailed (no email address or unsubscribed); share the event link with them.`
+          : "");
 
       setMessage({
         text:
@@ -95,6 +102,7 @@ export function ReconfirmationPage({
           {message.text}
         </p>
       )}
+      {attendance.reconfirmation.round > 0 && <ReconfirmationList eventId={String(id)} />}
     </div>
   );
 }

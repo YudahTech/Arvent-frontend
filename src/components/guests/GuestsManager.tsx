@@ -43,6 +43,18 @@ const statuses: { id: DashboardRsvp; label: string; emoji: string }[] = [
   { id: "declined", label: "Can’t go", emoji: "😔" },
 ];
 
+/** "Bringing 2 · 3 people · " — the guest plus their additional guests. */
+function partyLabel(g: DashboardGuest) {
+  if (g.plusOnes <= 0) return "";
+
+  return `Bringing ${g.plusOnes} · ${1 + g.plusOnes} people · `;
+}
+
+const ARRIVAL_LABEL: Record<string, string> = {
+  on_the_way: "On the way · ",
+  running_late: "Running late · ",
+};
+
 const rank: Record<DashboardRsvp, number> = { going: 0, maybe: 1, pending: 2, declined: 3 };
 
 const menuItem =
@@ -226,7 +238,8 @@ export default function GuestManager() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{g.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {g.plusOnes > 0 ? `+${g.plusOnes} guest · ` : ""}
+                    {partyLabel(g)}
+                    {ARRIVAL_LABEL[g.arrival ?? ""] ?? ""}
                     {g.respondedAt ? timeAgo(g.respondedAt) : g.phone ? `+${g.phone}` : "No number"}
                   </p>
                 </div>

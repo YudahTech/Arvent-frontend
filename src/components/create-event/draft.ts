@@ -16,6 +16,8 @@ export type EventDraft = {
   host: string;
   venue: string;
   address: string;
+  /** City for the Discover filter; "" = let the API infer it from the address. */
+  city: string;
   description: string;
   posterId: string;
   image: string; // uploaded poster (data URL), "" to use a template
@@ -56,6 +58,7 @@ export const defaultDraft: EventDraft = {
   host: "",
   venue: "",
   address: "",
+  city: "",
   description: "",
   // A new event starts light. The dark themes are a choice the host makes once
   // they have seen their own title on the page — not the default they land on.

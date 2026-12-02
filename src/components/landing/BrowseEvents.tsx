@@ -143,21 +143,6 @@ function toCard(event: PublicEvent): Card {
   };
 }
 
-/**
- * The city match Discover uses. There is no `city` column (PRD v2.2 is
- * `venueName` plus a free-text `location`), so a chip matches what the host
- * typed: a host who writes "12 Admiralty Way, Lekki, Lagos" is found by the
- * Lagos chip, one who writes only "Lekki" is not. Duplicated on purpose — the
- * marketing page should not reach into the workspace screen for a filter.
- */
-function inCity(event: PublicEvent, city: string) {
-  if (city === ALL_CITIES) return true;
-
-  const place = `${event.venueName ?? ""} ${event.location ?? ""}`.toLowerCase();
-
-  return place.includes(city.toLowerCase());
-}
-
 function Star({ on }: { on: boolean }) {
   return (
     <svg
@@ -200,7 +185,10 @@ export default function BrowseEvents() {
   const [city, setCity] = useState<City>(ALL_CITIES);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
 
+  // Everything (to know whether the feed is empty) and the chosen city, both
+  // filtered on the API.
   const feed = useDiscoverEvents();
+  const cityFeed = useDiscoverEvents({ city });
   const events = feed.data;
 
   /**
@@ -211,12 +199,12 @@ export default function BrowseEvents() {
    */
   const rows = useMemo(() => {
     const all = events ?? [];
-    const inTown = all.filter((event) => inCity(event, city)).map(toCard);
+    const inTown = (city === ALL_CITIES ? all : (cityFeed.data ?? [])).map(toCard);
 
     if (inTown.length) return inTown;
 
     return feed.isSuccess && all.length === 0 ? PLACEHOLDERS : [];
-  }, [events, city, feed.isSuccess]);
+  }, [events, city, cityFeed.data, feed.isSuccess]);
 
   const quiet = feed.isSuccess && (events?.length ?? 0) > 0 && rows.length === 0;
 

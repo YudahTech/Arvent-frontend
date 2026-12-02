@@ -20,6 +20,8 @@ type PanelProps = {
   canRsvp: boolean;
   chosen: string | null;
   onSelect: (value: string) => void;
+  /** Opens "Access my guest pass" (new device recovery). */
+  onRecover?: () => void;
 };
 
 function Notices({
@@ -46,7 +48,9 @@ function Notices({
         <div className="mb-2">
           <RSVPStatus
             guest={guest}
-            onReconfirm={(response) => guestQuery.reconfirm(response)}
+            busy={guestQuery.isReconfirming || guestQuery.isSettingArrival}
+            onReconfirm={(attending) => guestQuery.reconfirm(attending)}
+            onArrival={(status) => guestQuery.setArrival(status)}
           />
         </div>
       )}
@@ -90,6 +94,21 @@ export function RsvpPanel(props: PanelProps) {
           link={newPass}
           status={guestQuery.guest?.rsvpStatus ?? undefined}
         />
+      )}
+
+      {/* A guest on a new phone or browser has no session here yet: their pass
+          reference and an emailed code bring their RSVP back. */}
+      {!guestQuery.guest && props.onRecover && (
+        <p className="ev-muted mt-3 text-center text-xs">
+          Already replied on another device?{" "}
+          <button
+            type="button"
+            onClick={props.onRecover}
+            className="font-semibold underline underline-offset-2"
+          >
+            Access my guest pass
+          </button>
+        </p>
       )}
     </div>
   );
