@@ -60,6 +60,11 @@ export type CreateEventInput = {
   location: string;
   landmark?: string | null;
   mapsUrl?: string | null;
+  /** The city, for the Discover filter. Omitted = inferred from `location`. */
+  city?: string | null;
+  state?: string | null;
+  /** ISO 3166-1 alpha-2, e.g. `NG`. */
+  country?: string | null;
   visibility: EventVisibility;
   rsvpAccess: RsvpAccess;
   /** Total seats including additional guests. Omit for unlimited. */
@@ -132,7 +137,41 @@ export type Event = {
   /** Extensions documented by the API (present once set). */
   rsvpDeadline?: string | null;
   showGuestCount?: boolean;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  /** Organiser view: set 24h after the event's date ended. Archived = read-only. */
+  archivedAt?: string | null;
+  isArchived?: boolean;
+  readOnly?: boolean;
+  /** Organiser view: the latest reconfirmation round (`0` = never asked). */
+  reconfirmation?: { round: number; startedAt: string | null };
+  /** Organiser view: live counts. `going` counts RSVPs; `expectedAttendees` counts people. */
+  stats?: EventStats;
   slug: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type EventStats = {
+  confirmedSeats: number;
+  spotsLeft: number | null;
+  overCapacityBy: number;
+  expectedAttendees?: number;
+  additionalGuests?: number;
+  rsvpSubmissions?: number;
+  going: number;
+  maybe: number;
+  notGoing: number;
+  pendingApproval: number;
+  waitlisted: number;
+  noResponse: number;
+};
+
+/** `GET /public/events/:slug` → `seats`: people, not RSVP rows. */
+export type PublicSeats = {
+  capacity: number | null;
+  taken: number | null;
+  remaining: number | null;
+  isFull: boolean;
 };

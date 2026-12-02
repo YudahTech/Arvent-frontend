@@ -22,7 +22,7 @@ export function ReconfirmationStats({
   const values = [
     ["Confirmed", reconfirmation.confirmed],
     ["Waiting", reconfirmation.asked],
-    ["Changed plans", reconfirmation.changed],
+    ["Can’t attend", reconfirmation.changed],
     ["Not asked", reconfirmation.not_asked],
   ] as const;
 

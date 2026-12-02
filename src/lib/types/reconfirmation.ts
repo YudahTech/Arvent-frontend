@@ -1,3 +1,5 @@
+import type { GuestRsvpStatus, ReconfirmationStatus } from "@/lib/types/guest";
+
 /**
  * Reconfirmation and attendance — the shape **verified against the live API**
  * (`GET /events/{id}/attendance` and `POST /events/{id}/reconfirmation/start`,
@@ -75,8 +77,10 @@ export type Attendance = {
 export type StartReconfirmationInput = {
   /** Also ask guests who answered "maybe". */
   includeMaybe?: boolean;
-  /** Email every guest who has an address. */
+  /** Email the asked guests one-click "Yes / I can no longer attend" links. */
   notifyByEmail?: boolean;
+  /** Only ask these guests. Omitted = everyone going (and maybe). */
+  guestIds?: string[];
 };
 
 /**
@@ -91,6 +95,49 @@ export type ReconfirmationStartResponse = {
   askedCount: number;
   round: number;
   startedAt: string;
-  /** Emails the API queued; `0` when `notifyByEmail` is off. */
+  /** Emails the API queued; `0` when `notifyByEmail` is off. Queued ≠ delivered. */
   emailsQueued: number;
+  /** Asked guests who could not be emailed, and why. */
+  emailsSkipped?: { noEmail: number; unsubscribed: number };
+};
+
+/** One guest in `GET /events/{id}/reconfirmation`. */
+export type RosterGuest = {
+  guestId: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  /** Their RSVP when they were asked (the "original response"). */
+  originalRsvpStatus: GuestRsvpStatus | null;
+  currentRsvpStatus: GuestRsvpStatus | null;
+  reconfirmationStatus: ReconfirmationStatus;
+  reconfirmedAt: string | null;
+  additionalGuestCount: number;
+  partySize: number;
+  arrival: { status: "on_the_way" | "running_late" | null; updatedAt: string | null };
+  /** This round's email; `null` = none queued. `sent` = accepted by the provider. */
+  emailDelivery: {
+    status: "pending" | "sent" | "failed";
+    sentAt: string | null;
+    attempts: number;
+    error: string | null;
+  } | null;
+};
+
+export type RosterGroup = "confirmed" | "declined" | "waiting" | "notAsked";
+
+/** `GET /events/{id}/reconfirmation` — the summary is counted from these lists. */
+export type ReconfirmationRoster = {
+  round: number;
+  startedAt: string | null;
+  summary: {
+    confirmed: number;
+    declined: number;
+    waiting: number;
+    notAsked: number;
+    total: number;
+    /** People (guests + their additional guests) who reconfirmed as going. */
+    confirmedPeople: number;
+  };
+  groups: Record<RosterGroup, RosterGuest[]>;
 };

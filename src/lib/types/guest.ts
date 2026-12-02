@@ -19,6 +19,14 @@ export type ReconfirmationStatus =
 
 export type CheckedInByType = "organizer" | "gate";
 
+/** What the guest last said about getting there. Never a check-in. */
+export type ArrivalStatus = "on_the_way" | "running_late";
+
+export type GuestArrival = {
+  status: ArrivalStatus | null;
+  updatedAt: string | null;
+};
+
 /**
  * A guest, as the API returns it.
  *
@@ -58,6 +66,18 @@ export type Guest = {
   /** The reference the pass and the door use (`6VFP-NM7M`). */
   passReference?: string;
   respondedAt?: string | null;
+  /** 1 + additionalGuestCount: the guest and everyone they bring. */
+  partySize?: number;
+  /** `partySize` when going, else 0. Summing it gives the expected attendance. */
+  attendingPeople?: number;
+  bringingGuests?: boolean;
+  /** The RSVP they had when asked to reconfirm (the "original response"). */
+  reconfirmationOriginalRsvpStatus?: GuestRsvpStatus | null;
+  arrival?: GuestArrival;
+  /** Guest's own view: "You're going" etc., and whether they have answered. */
+  responseLabel?: string | null;
+  hasResponded?: boolean;
+  reconfirmationRequested?: boolean;
   createdAt: string;
   updatedAt: string;
 };

@@ -2,7 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getAttendance, startReconfirmation } from "@/lib/api/reconfirmation";
+import {
+  getAttendance,
+  getReconfirmationRoster,
+  startReconfirmation,
+} from "@/lib/api/reconfirmation";
 import { describeError } from "@/lib/http/errorMessage";
 import type { StartReconfirmationInput } from "@/lib/types/reconfirmation";
 
@@ -23,6 +27,14 @@ export function useReconfirmation(eventId: string) {
     enabled: !!eventId,
   });
 
+  // Per-guest answers. Refreshed every 30s while open: guests answer from email.
+  const rosterQuery = useQuery({
+    queryKey: ["reconfirmation-roster", eventId],
+    queryFn: () => getReconfirmationRoster(eventId),
+    enabled: !!eventId,
+    refetchInterval: 30_000,
+  });
+
   const startMutation = useMutation({
     mutationFn: (input?: StartReconfirmationInput) =>
       startReconfirmation(eventId, input),
@@ -33,6 +45,7 @@ export function useReconfirmation(eventId: string) {
       });
       void queryClient.invalidateQueries({ queryKey: ["guests", eventId] });
       void queryClient.invalidateQueries({ queryKey: ["gate-list", eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["reconfirmation-roster", eventId] });
     },
   });
 
@@ -47,6 +60,12 @@ export function useReconfirmation(eventId: string) {
           attendanceQuery.error,
           "We couldn't load reconfirmation. Please try again.",
         )
+      : undefined,
+
+    roster: rosterQuery.data,
+    isLoadingRoster: rosterQuery.isLoading,
+    rosterError: rosterQuery.error
+      ? describeError(rosterQuery.error, "We couldn't load the guests' answers.")
       : undefined,
 
     startReconfirmation: startMutation.mutateAsync,

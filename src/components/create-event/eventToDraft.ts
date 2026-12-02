@@ -1,5 +1,6 @@
 
 import { defaultDraft, type EventDraft } from "./draft";
+import { themes } from "./themes";
 import type { Event as ApiEvent } from "@/lib/types/event";
 
 export function eventToDraft(event: ApiEvent): EventDraft {
@@ -17,6 +18,7 @@ export function eventToDraft(event: ApiEvent): EventDraft {
       : defaultDraft.startTime,
     venue: event.venueName ?? "",
     address: event.location ?? "",
+    city: event.city ?? "",
     visibility: event.visibility ?? defaultDraft.visibility,
     requireApproval: event.rsvpAccess === "request",
     capacity: event.capacity != null ? String(event.capacity) : "",
@@ -61,6 +63,14 @@ export function draftToEventColors(
     rsvpMaybe: draft.rsvpMaybe,
     rsvpNo: draft.rsvpNo,
   };
+
+  // Light or dark, saved with the design so surfaces the API renders on its own
+  // (the guest pass fallback) use the theme's mode instead of a white default.
+  const mode = themes.find((theme) => theme.id === draft.themeId)?.mode;
+
+  if (mode) {
+    colors.mode = mode;
+  }
 
   if (draft.background) {
     colors.background = draft.background;

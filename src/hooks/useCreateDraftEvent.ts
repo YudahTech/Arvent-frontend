@@ -43,6 +43,8 @@ export function toCreateEventInput(
     // `location` is required and is the street address; when the host only gave
     // a venue name, that name is the location rather than an empty string.
     location: address || venueName,
+    // Explicit city for Discover; null lets the API infer it from the address.
+    city: draft.city.trim() || null,
     visibility: draft.visibility,
     rsvpAccess: draft.requireApproval ? "request" : "open",
     ...(draft.capacity ? { capacity: Number(draft.capacity) } : {}),

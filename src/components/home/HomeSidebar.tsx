@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationBell } from "./NotificationBell";
 
 type NavItem = {
   href: string;
@@ -22,6 +23,16 @@ const items: NavItem[] = [
   { href: "/home#moments", label: "Moments", icon: MomentIcon },
   { href: "/create", label: "Create event", icon: PlusIcon },
 ];
+
+/**
+ * Ended events, read-only. Desktop rail only: the phone's bottom bar is full, so
+ * phones reach it from the link on the home page.
+ */
+const archivedItem: NavItem = {
+  href: "/archived",
+  label: "Archived",
+  icon: ArchiveIcon,
+};
 
 const settingsItem: NavItem = {
   href: "/settings",
@@ -129,7 +140,7 @@ export default function HomeSidebar() {
           className="flex flex-1 flex-col items-stretch gap-3"
           aria-label="App"
         >
-          {items.map((item) => (
+          {[...items, ...(isAuthenticated ? [archivedItem] : [])].map((item) => (
             <NavLink
               key={item.href}
               item={item}
@@ -142,6 +153,7 @@ export default function HomeSidebar() {
         </nav>
 
         <div className="mt-auto space-y-3 border-t border-border pt-4">
+          {isAuthenticated && <NotificationBell label={expanded} />}
           {isAuthenticated ? (
             <>
               <NavLink
@@ -356,6 +368,25 @@ function MomentIcon() {
       <rect x="3" y="3" width="18" height="18" rx="5" />
       <circle cx="12" cy="12" r="4" />
       <path d="M17.5 6.5h.01" />
+    </svg>
+  );
+}
+
+function ArchiveIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-6 shrink-0"
+    >
+      <rect x="3" y="4" width="18" height="4" rx="1" />
+      <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+      <path d="M10 12h4" />
     </svg>
   );
 }

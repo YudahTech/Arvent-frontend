@@ -3,6 +3,7 @@ import { endpoints } from "@/lib/api/endpoints";
 import type {
   Attendance,
   ReconfirmationProgress,
+  ReconfirmationRoster,
   ReconfirmationStartResponse,
   SeatTally,
   StartReconfirmationInput,
@@ -10,13 +11,13 @@ import type {
 import { ContractError, describeShape, isRecord } from "@/lib/utils/list";
 
 /**
- * The defaults this app chooses. The DTO's fields are optional, so sending
- * nothing also works — but then which guests get asked is a fact about a
- * deployment rather than a decision of ours.
+ * The defaults this app chooses, sent explicitly. `notifyByEmail` is `true`:
+ * asking guests without emailing them reached nobody (the reconfirmation bug —
+ * the round started, but no guest ever heard about it).
  */
 const START_DEFAULTS: StartReconfirmationInput = {
   includeMaybe: false,
-  notifyByEmail: false,
+  notifyByEmail: true,
 };
 
 function zeroTally(): SeatTally {
@@ -147,10 +148,15 @@ export async function getAttendance(eventId: string) {
  */
 export function startReconfirmation(
   eventId: string,
-  input: StartReconfirmationInput = START_DEFAULTS,
+  input: StartReconfirmationInput = {},
 ) {
   return http.post<ReconfirmationStartResponse>(
     endpoints.events.reconfirmation(eventId),
-    input,
+    { ...START_DEFAULTS, ...input },
   );
+}
+
+/** `GET /events/{id}/reconfirmation` — every guest's answer, grouped. */
+export function getReconfirmationRoster(eventId: string) {
+  return http.get<ReconfirmationRoster>(endpoints.events.reconfirmationRoster(eventId));
 }

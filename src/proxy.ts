@@ -26,6 +26,9 @@ function isProtectedRoute(pathname: string) {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
+    pathname === "/notifications" ||
+    pathname === "/archived" ||
+    pathname.startsWith("/archived/") ||
     pathname === "/events" ||
     pathname.startsWith("/events/")
   );
@@ -293,6 +296,8 @@ export const config = {
   matcher: [
     "/",
     "/settings/:path*",
+    "/archived/:path*",
+    "/notifications",
     "/events/:path*",
     "/login/:path*",
     "/register/:path*",
